@@ -1,0 +1,42 @@
+name: Site Watchdog
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check site
+        id: check
+        run: |
+          if curl -sf https://xn--80aeamjtybtpe.xn--p1ai -o /dev/null 2>&1; then
+            echo "up=true" >> $GITHUB_OUTPUT
+          else
+            echo "up=false" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Restart PM2 via SSH
+        if: steps.check.outputs.up == 'false'
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: 31.31.198.54
+          username: u3436573
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          script: |
+            export NVM_DIR="/var/www/u3436573/data/.nvm"
+            source "$NVM_DIR/nvm.sh" && nvm use 22
+            cd /var/www/u3436573/data/nuxt_app_ttr
+            set -a && source .env && set +a
+            export PM2_HOME="/var/www/u3436573/data/.pm2"
+            pm2 start ecosystem.config.js
+            pm2 save
+
+      - name: Send Telegram alert
+        if: steps.check.outputs.up == 'false'
+        run: |
+          curl -s -X POST "https://api.telegram.org/bot${{ secrets.TG_TOKEN }}/sendMessage" \
+            -H "Content-Type: application/json" \
+            -d "{\"chat_id\":\"${{ secrets.TG_CHAT_ID }}\",\"text\":\"⚠️ Сайт упал и был поднят! $(date)\"}"
