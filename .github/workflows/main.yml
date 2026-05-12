@@ -25,6 +25,7 @@ jobs:
           host: 31.31.198.54
           username: u3436573
           key: ${{ secrets.SSH_PRIVATE_KEY }}
+          passphrase: ${{ secrets.SSH_PASSPHRASE }}
           script: |
             export NVM_DIR="/var/www/u3436573/data/.nvm"
             source "$NVM_DIR/nvm.sh" && nvm use 22
